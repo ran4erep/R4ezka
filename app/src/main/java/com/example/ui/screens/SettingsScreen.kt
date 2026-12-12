@@ -1599,14 +1599,14 @@ fun SettingsScreen(
                         }
 
                         // ==========================================
-                        // РАЗДЕЛ: ПРОКСИ (ОБХОД ГЕО-БЛОКОВ)
+                        // РАЗДЕЛ: r4ezka PROXY
                         // ==========================================
                         Spacer(modifier = Modifier.height(18.dp))
                         Divider(color = CinemaMuted.copy(alpha = 0.3f), thickness = 1.dp)
                         Spacer(modifier = Modifier.height(14.dp))
 
                         Text(
-                            text = "ПРОКСИ (ГЕО-ОБХОД)",
+                            text = "r4ezka PROXY",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = CinemaPrimary,
@@ -1615,19 +1615,25 @@ fun SettingsScreen(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
+                        val enableProxy = {
+                            val trimmed = proxyUrlInput.trim()
+                            val url = trimmed.ifEmpty { RezkaService.DEFAULT_PROXY_BASE_URL }
+                            if (url != trimmed) {
+                                proxyUrlInput = url
+                            }
+                            viewModel.setProxyBaseUrl(url)
+                            viewModel.setProxyEnabled(true)
+                            proxyStatus = null
+                        }
+
                         val toggleProxyAction = {
                             if (proxyEnabled) {
                                 HapticEngine.get().perform(HapticType.TOGGLE)
                                 viewModel.setProxyEnabled(false)
                                 proxyStatus = null
                             } else {
-                                if (proxyUrlInput.trim().isEmpty()) {
-                                    Toast.makeText(context, "Сначала введите адрес прокси", Toast.LENGTH_SHORT).show()
-                                } else {
-                                    HapticEngine.get().perform(HapticType.TOGGLE)
-                                    viewModel.setProxyEnabled(true)
-                                    proxyStatus = null
-                                }
+                                HapticEngine.get().perform(HapticType.TOGGLE)
+                                enableProxy()
                             }
                         }
 
@@ -1678,13 +1684,13 @@ fun SettingsScreen(
                                 modifier = Modifier.weight(1f, fill = false)
                             ) {
                                 Text(
-                                    text = "Обход гео-ограничений",
+                                    text = "Обходит региональные ограничения",
                                     color = CinemaTextWhite,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "Запросы к зеркалу идут через прокси (Vercel)",
+                                    text = "Запросы идут через прокси-сервер r4ezka",
                                     color = CinemaTextGray,
                                     fontSize = 11.sp,
                                     lineHeight = 15.sp
@@ -1695,13 +1701,8 @@ fun SettingsScreen(
                                 checked = proxyEnabled,
                                 onCheckedChange = { checked ->
                                     if (checked) {
-                                        if (proxyUrlInput.trim().isEmpty()) {
-                                            Toast.makeText(context, "Сначала введите адрес прокси", Toast.LENGTH_SHORT).show()
-                                        } else {
-                                            HapticEngine.get().perform(HapticType.TOGGLE)
-                                            viewModel.setProxyEnabled(true)
-                                            proxyStatus = null
-                                        }
+                                        HapticEngine.get().perform(HapticType.TOGGLE)
+                                        enableProxy()
                                     } else {
                                         HapticEngine.get().perform(HapticType.TOGGLE)
                                         viewModel.setProxyEnabled(false)
@@ -1726,23 +1727,22 @@ fun SettingsScreen(
                             ) {
                                 val applyProxyAction = {
                                     HapticEngine.get().perform(HapticType.CONFIRM)
-                                    val input = proxyUrlInput.trim()
-                                    if (input.isBlank()) {
-                                        Toast.makeText(context, "Введите адрес прокси", Toast.LENGTH_SHORT).show()
+                                    val input = proxyUrlInput.trim().ifEmpty { RezkaService.DEFAULT_PROXY_BASE_URL }
+                                    if (input != proxyUrlInput.trim()) {
+                                        proxyUrlInput = input
+                                    }
+                                    val ok = viewModel.setProxyBaseUrl(input)
+                                    if (ok) {
+                                        proxyStatus = "Прокси сохранён: $input"
                                     } else {
-                                        val ok = viewModel.setProxyBaseUrl(input)
-                                        if (ok) {
-                                            proxyStatus = "Прокси сохранён: $input"
-                                        } else {
-                                            Toast.makeText(context, "Некорректный адрес прокси", Toast.LENGTH_SHORT).show()
-                                        }
+                                        Toast.makeText(context, "Некорректный адрес прокси", Toast.LENGTH_SHORT).show()
                                     }
                                 }
 
                                 TvRemoteInputField(
                                     value = proxyUrlInput,
                                     onValueChange = { proxyUrlInput = it },
-                                    placeholder = "https://твой-прокси.vercel.app",
+                                    placeholder = "https://r4ezka-proxy.vercel.app",
                                     onCommit = applyProxyAction,
                                     singleLine = true,
                                     shape = RoundedCornerShape(10.dp),

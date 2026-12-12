@@ -1701,7 +1701,7 @@ object RezkaService {
 
         // Локальные настройки прокси (не синхронизируются с облаком)
         _proxyEnabled.value = prefs?.getBoolean(KEY_PROXY_ENABLED, false) ?: false
-        _proxyBaseUrl.value = prefs?.getString(KEY_PROXY_BASE_URL, "") ?: ""
+        _proxyBaseUrl.value = prefs?.getString(KEY_PROXY_BASE_URL, null) ?: DEFAULT_PROXY_BASE_URL
     }
 
     fun setDnsPreference(preference: DnsPreference, customAddress: String = "") {
@@ -1719,6 +1719,12 @@ object RezkaService {
 
     const val KEY_PROXY_ENABLED = "proxy_enabled"
     const val KEY_PROXY_BASE_URL = "proxy_base_url"
+
+    /**
+     * Предустановленный адрес прокси (Vercel). Показывается в настройках по умолчанию,
+     * но пользователь может заменить его на свой.
+     */
+    const val DEFAULT_PROXY_BASE_URL = "https://r4ezka-proxy.vercel.app"
 
     private val _proxyEnabled = MutableStateFlow(false)
     val proxyEnabled: StateFlow<Boolean> = _proxyEnabled.asStateFlow()
