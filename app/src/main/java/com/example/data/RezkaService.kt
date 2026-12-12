@@ -1699,9 +1699,10 @@ object RezkaService {
         _customDnsAddress.value = savedCustom
         SafeDns.setPreference(pref, savedCustom)
 
-        // Локальные настройки прокси (не синхронизируются с облаком)
+        // Локальные настройки прокси (не синхронизируются с облаком).
+        // Адрес прокси фиксированный — всегда используется DEFAULT_PROXY_BASE_URL.
         _proxyEnabled.value = prefs?.getBoolean(KEY_PROXY_ENABLED, false) ?: false
-        _proxyBaseUrl.value = prefs?.getString(KEY_PROXY_BASE_URL, null) ?: DEFAULT_PROXY_BASE_URL
+        _proxyBaseUrl.value = DEFAULT_PROXY_BASE_URL
     }
 
     fun setDnsPreference(preference: DnsPreference, customAddress: String = "") {
