@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "rewrites": [
+    { "source": "/r/(.*)", "destination": "/api/proxy" }
+  ],
+  "functions": {
+    "api/proxy.js": {
+      "maxDuration": 30,
+      "regions": ["iad1"]
+    }
+  }
+}

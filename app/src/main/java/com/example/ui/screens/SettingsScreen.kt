@@ -141,6 +141,11 @@ fun SettingsScreen(
     var sniDropdownExpanded by remember { mutableStateOf(false) }
     var isTestingSni by remember { mutableStateOf(false) }
     var sniCheckResult by remember { mutableStateOf<String?>(null) }
+    val proxyEnabled by viewModel.proxyEnabled.collectAsState()
+    val proxyBaseUrl by viewModel.proxyBaseUrl.collectAsState()
+    var proxyUrlInput by remember(proxyBaseUrl) { mutableStateOf(proxyBaseUrl) }
+    var proxyStatus by remember { mutableStateOf<String?>(null) }
+    var isTestingProxy by remember { mutableStateOf(false) }
     val presetMirrors = viewModel.presetMirrors
 
     var customMirrorInput by remember(currentMirror) { mutableStateOf(currentMirror) }
@@ -218,6 +223,10 @@ fun SettingsScreen(
     val offlineFirstItemRequester = remember { FocusRequester() }
     val offlineFirstCardRequester = remember { FocusRequester() }
     val supportCardRequester = remember { FocusRequester() }
+    val proxySwitchFocusRequester = remember { FocusRequester() }
+    val proxyUrlFocusRequester = remember { FocusRequester() }
+    val applyProxyFocusRequester = remember { FocusRequester() }
+    val proxyTestFocusRequester = remember { FocusRequester() }
 
     // Автофокус по умолчанию на первой категории настроек (только для физических ТВ при отсутствии скролла)
     val isPhysicalTv = remember(context) { com.example.ui.tv.TvDetector.isRunningOnTv(context) }
@@ -1301,7 +1310,7 @@ fun SettingsScreen(
                                                 if (sniBypassEnabled) {
                                                     sniModeDropdownRequester.requestFocusSafe()
                                                 } else {
-                                                    playbackCategoryRequester.requestFocusSafe()
+                                                    proxySwitchFocusRequester.requestFocusSafe()
                                                 }
                                                 true
                                             }
@@ -1527,7 +1536,7 @@ fun SettingsScreen(
                                                         true
                                                     }
                                                     android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
-                                                        playbackCategoryRequester.requestFocusSafe()
+                                                        proxySwitchFocusRequester.requestFocusSafe()
                                                         true
                                                     }
                                                     android.view.KeyEvent.KEYCODE_DPAD_LEFT -> {
@@ -1588,6 +1597,319 @@ fun SettingsScreen(
                                 }
                             }
                         }
+
+                        // ==========================================
+                        // РАЗДЕЛ: ПРОКСИ (ОБХОД ГЕО-БЛОКОВ)
+                        // ==========================================
+                        Spacer(modifier = Modifier.height(18.dp))
+                        Divider(color = CinemaMuted.copy(alpha = 0.3f), thickness = 1.dp)
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        Text(
+                            text = "ПРОКСИ (ГЕО-ОБХОД)",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = CinemaPrimary,
+                            letterSpacing = 1.sp
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        val toggleProxyAction = {
+                            if (proxyEnabled) {
+                                HapticEngine.get().perform(HapticType.TOGGLE)
+                                viewModel.setProxyEnabled(false)
+                                proxyStatus = null
+                            } else {
+                                if (proxyUrlInput.trim().isEmpty()) {
+                                    Toast.makeText(context, "Сначала введите адрес прокси", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    HapticEngine.get().perform(HapticType.TOGGLE)
+                                    viewModel.setProxyEnabled(true)
+                                    proxyStatus = null
+                                }
+                            }
+                        }
+
+                        // Карточка включения/выключения прокси
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(CinemaCard)
+                                .onKeyEvent { keyEvent ->
+                                    if (keyEvent.type == KeyEventType.KeyDown) {
+                                        when (keyEvent.nativeKeyEvent.keyCode) {
+                                            android.view.KeyEvent.KEYCODE_DPAD_UP -> {
+                                                testSniFocusRequester.requestFocusSafe()
+                                                true
+                                            }
+                                            android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
+                                                if (proxyEnabled) {
+                                                    proxyUrlFocusRequester.requestFocusSafe()
+                                                } else {
+                                                    playbackCategoryRequester.requestFocusSafe()
+                                                }
+                                                true
+                                            }
+                                            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> {
+                                                if (onNavigateLeftToSidebar != null) {
+                                                    onNavigateLeftToSidebar()
+                                                    true
+                                                } else false
+                                            }
+                                            else -> false
+                                        }
+                                    } else false
+                                }
+                                .tvFocusableItem(
+                                    onClick = toggleProxyAction,
+                                    shape = RoundedCornerShape(10.dp),
+                                    scaleFactor = 1.0f,
+                                    focusRequester = proxySwitchFocusRequester
+                                )
+                                .clickable { toggleProxyAction() }
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                                .testTag("proxy_toggle_card"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f, fill = false)
+                            ) {
+                                Text(
+                                    text = "Обход гео-ограничений",
+                                    color = CinemaTextWhite,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "Запросы к зеркалу идут через прокси (Vercel)",
+                                    color = CinemaTextGray,
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp
+                                )
+                            }
+
+                            Switch(
+                                checked = proxyEnabled,
+                                onCheckedChange = { checked ->
+                                    if (checked) {
+                                        if (proxyUrlInput.trim().isEmpty()) {
+                                            Toast.makeText(context, "Сначала введите адрес прокси", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            HapticEngine.get().perform(HapticType.TOGGLE)
+                                            viewModel.setProxyEnabled(true)
+                                            proxyStatus = null
+                                        }
+                                    } else {
+                                        HapticEngine.get().perform(HapticType.TOGGLE)
+                                        viewModel.setProxyEnabled(false)
+                                        proxyStatus = null
+                                    }
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = CinemaPrimary,
+                                    checkedTrackColor = CinemaPrimary.copy(alpha = 0.35f),
+                                    uncheckedThumbColor = CinemaTextGray,
+                                    uncheckedTrackColor = CinemaMuted
+                                ),
+                                modifier = Modifier.testTag("proxy_toggle_switch")
+                            )
+                        }
+
+                        AnimatedVisibility(visible = proxyEnabled) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 10.dp)
+                            ) {
+                                val applyProxyAction = {
+                                    HapticEngine.get().perform(HapticType.CONFIRM)
+                                    val input = proxyUrlInput.trim()
+                                    if (input.isBlank()) {
+                                        Toast.makeText(context, "Введите адрес прокси", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        val ok = viewModel.setProxyBaseUrl(input)
+                                        if (ok) {
+                                            proxyStatus = "Прокси сохранён: $input"
+                                        } else {
+                                            Toast.makeText(context, "Некорректный адрес прокси", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
+
+                                TvRemoteInputField(
+                                    value = proxyUrlInput,
+                                    onValueChange = { proxyUrlInput = it },
+                                    placeholder = "https://твой-прокси.vercel.app",
+                                    onCommit = applyProxyAction,
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(10.dp),
+                                    containerColor = CinemaCard,
+                                    focusRequester = proxyUrlFocusRequester,
+                                    testTag = "proxy_url_input",
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .onKeyEvent { keyEvent ->
+                                            if (keyEvent.type == KeyEventType.KeyDown) {
+                                                when (keyEvent.nativeKeyEvent.keyCode) {
+                                                    android.view.KeyEvent.KEYCODE_DPAD_UP -> {
+                                                        proxySwitchFocusRequester.requestFocusSafe()
+                                                        true
+                                                    }
+                                                    android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
+                                                        applyProxyFocusRequester.requestFocusSafe()
+                                                        true
+                                                    }
+                                                    android.view.KeyEvent.KEYCODE_DPAD_LEFT -> true
+                                                    else -> false
+                                                }
+                                            } else false
+                                        }
+                                )
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                val testProxyAction: () -> Unit = {
+                                    HapticEngine.get().perform(HapticType.CONFIRM)
+                                    isTestingProxy = true
+                                    proxyStatus = null
+                                    coroutineScope.launch {
+                                        val result = viewModel.testProxy()
+                                        isTestingProxy = false
+                                        proxyStatus = if (result.isSuccess) {
+                                            "Прокси отвечает: ${result.getOrNull()} мс"
+                                        } else {
+                                            "Ошибка прокси: ${result.exceptionOrNull()?.message ?: "таймаут"}"
+                                        }
+                                    }
+                                }
+
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Button(
+                                        onClick = applyProxyAction,
+                                        colors = ButtonDefaults.buttonColors(containerColor = CinemaPrimary),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .onKeyEvent { keyEvent ->
+                                                if (keyEvent.type == KeyEventType.KeyDown) {
+                                                    when (keyEvent.nativeKeyEvent.keyCode) {
+                                                        android.view.KeyEvent.KEYCODE_DPAD_UP -> {
+                                                            proxyUrlFocusRequester.requestFocusSafe()
+                                                            true
+                                                        }
+                                                        android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
+                                                            playbackCategoryRequester.requestFocusSafe()
+                                                            true
+                                                        }
+                                                        android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                                                            proxyTestFocusRequester.requestFocusSafe()
+                                                            true
+                                                        }
+                                                        android.view.KeyEvent.KEYCODE_DPAD_LEFT -> {
+                                                            if (onNavigateLeftToSidebar != null) {
+                                                                onNavigateLeftToSidebar()
+                                                                true
+                                                            } else false
+                                                        }
+                                                        else -> false
+                                                    }
+                                                } else false
+                                            }
+                                            .tvFocusableItem(
+                                                onClick = applyProxyAction,
+                                                shape = RoundedCornerShape(10.dp),
+                                                scaleFactor = 1.0f,
+                                                focusRequester = applyProxyFocusRequester
+                                            )
+                                            .testTag("apply_proxy_button")
+                                    ) {
+                                        Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Применить", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = testProxyAction,
+                                        enabled = !isTestingProxy,
+                                        border = BorderStroke(1.dp, CinemaMuted),
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = CinemaTextWhite),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .onKeyEvent { keyEvent ->
+                                                if (keyEvent.type == KeyEventType.KeyDown) {
+                                                    when (keyEvent.nativeKeyEvent.keyCode) {
+                                                        android.view.KeyEvent.KEYCODE_DPAD_UP -> {
+                                                            proxyUrlFocusRequester.requestFocusSafe()
+                                                            true
+                                                        }
+                                                        android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
+                                                            playbackCategoryRequester.requestFocusSafe()
+                                                            true
+                                                        }
+                                                        android.view.KeyEvent.KEYCODE_DPAD_LEFT -> {
+                                                            applyProxyFocusRequester.requestFocusSafe()
+                                                            true
+                                                        }
+                                                        else -> false
+                                                    }
+                                                } else false
+                                            }
+                                            .tvFocusableItem(
+                                                onClick = testProxyAction,
+                                                shape = RoundedCornerShape(10.dp),
+                                                scaleFactor = 1.0f,
+                                                focusRequester = proxyTestFocusRequester
+                                            )
+                                            .testTag("test_proxy_button")
+                                    ) {
+                                        if (isTestingProxy) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(16.dp),
+                                                color = CinemaTextWhite,
+                                                strokeWidth = 2.dp
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Проверка...", fontSize = 12.sp)
+                                        } else {
+                                            Icon(Icons.Default.Speed, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Проверить", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                }
+
+                                AnimatedVisibility(visible = proxyStatus != null) {
+                                    proxyStatus?.let { text ->
+                                        val isOk = text.startsWith("Прокси отвечает") || text.startsWith("Прокси сохранён")
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 8.dp)
+                                                .background(
+                                                    if (isOk) CinemaGreen.copy(alpha = 0.12f) else CinemaPrimary.copy(alpha = 0.12f),
+                                                    RoundedCornerShape(8.dp)
+                                                )
+                                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                                .testTag("proxy_check_result")
+                                        ) {
+                                            Text(
+                                                text = text,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = if (isOk) CinemaGreen else CinemaPrimary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1622,7 +1944,9 @@ fun SettingsScreen(
                                     }
                                     android.view.KeyEvent.KEYCODE_DPAD_UP -> {
                                         if (isMirrorsExpanded) {
-                                            if (sniBypassEnabled) {
+                                            if (proxyEnabled) {
+                                                applyProxyFocusRequester.requestFocusSafe()
+                                            } else if (sniBypassEnabled) {
                                                 testSniFocusRequester.requestFocusSafe()
                                             } else {
                                                 sniSwitchFocusRequester.requestFocusSafe()

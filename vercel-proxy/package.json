@@ -1,0 +1,10 @@
+{
+  "name": "rezka-vercel-proxy",
+  "version": "1.0.0",
+  "description": "Прозрачный реверс-прокси для зеркал HDRezka на Vercel (обход гео-ограничений)",
+  "private": true,
+  "main": "api/proxy.js",
+  "engines": {
+    "node": ">=18"
+  }
+}
