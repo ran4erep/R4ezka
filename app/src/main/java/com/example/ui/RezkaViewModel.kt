@@ -2849,39 +2849,6 @@ class RezkaViewModel(application: Application) : AndroidViewModel(application) {
         SafeDns.clearCache()
     }
 
-    // Прокси (обход гео-ограничений через Vercel)
-    val proxyEnabled: StateFlow<Boolean> = RezkaService.proxyEnabled
-    val proxyBaseUrl: StateFlow<String> = RezkaService.proxyBaseUrl
-
-    fun setProxyEnabled(enabled: Boolean) {
-        RezkaService.setProxyEnabled(enabled)
-    }
-
-    /**
-     * Включение прокси + тихий фоновый поиск рабочего зеркала.
-     * Не показывает оверлей аудита: просто перебирает зеркала через прокси
-     * и переключается на первое, которое отдаёт каталог.
-     */
-    fun enableProxyWithSilentMirrorSearch() {
-        RezkaService.setProxyEnabled(true)
-        viewModelScope.launch(Dispatchers.IO) {
-            val found = RezkaService.findWorkingMirrorViaProxy()
-            withContext(Dispatchers.Main) {
-                if (found != null) {
-                    setMirror(found)
-                }
-            }
-        }
-    }
-
-    fun setProxyBaseUrl(url: String): Boolean {
-        return RezkaService.setProxyBaseUrl(url)
-    }
-
-    suspend fun testProxy(): Result<Long> = withContext(Dispatchers.IO) {
-        RezkaService.testProxy()
-    }
-
     // Anti-DPI SNI Fragmentation (обход блокировок ТСПУ и провайдеров)
     val sniBypassEnabled: StateFlow<Boolean> = com.example.data.SniFragmentationEngine.isEnabledFlow
     val sniBypassMode: StateFlow<com.example.data.SniBypassMode> = com.example.data.SniFragmentationEngine.modeFlow

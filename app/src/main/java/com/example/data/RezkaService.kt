@@ -1067,7 +1067,6 @@ object RezkaService {
             chain.proceed(requestBuilder.build())
         }
         .addInterceptor(AnubisInterceptor())
-        .addInterceptor(ProxyRoutingInterceptor())
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .followRedirects(true)
@@ -1698,11 +1697,6 @@ object RezkaService {
         _dnsPreference.value = pref
         _customDnsAddress.value = savedCustom
         SafeDns.setPreference(pref, savedCustom)
-
-        // Локальные настройки прокси (не синхронизируются с облаком).
-        // Адрес прокси фиксированный — всегда используется DEFAULT_PROXY_BASE_URL.
-        _proxyEnabled.value = prefs?.getBoolean(KEY_PROXY_ENABLED, false) ?: false
-        _proxyBaseUrl.value = DEFAULT_PROXY_BASE_URL
     }
 
     fun setDnsPreference(preference: DnsPreference, customAddress: String = "") {
@@ -1714,123 +1708,6 @@ object RezkaService {
             ?.putString(KEY_DNS_PREFERENCE, preference.id)
             ?.putString(KEY_CUSTOM_DNS, cleanCustom)
             ?.apply()
-    }
-
-    // ---------- Прокси (обход гео-ограничений через Vercel) ----------
-
-    const val KEY_PROXY_ENABLED = "proxy_enabled"
-    const val KEY_PROXY_BASE_URL = "proxy_base_url"
-
-    /**
-     * Предустановленный адрес прокси (Vercel). Показывается в настройках по умолчанию,
-     * но пользователь может заменить его на свой.
-     */
-    const val DEFAULT_PROXY_BASE_URL = "https://r4ezka-proxy.vercel.app"
-
-    private val _proxyEnabled = MutableStateFlow(false)
-    val proxyEnabled: StateFlow<Boolean> = _proxyEnabled.asStateFlow()
-
-    private val _proxyBaseUrl = MutableStateFlow("")
-    val proxyBaseUrl: StateFlow<String> = _proxyBaseUrl.asStateFlow()
-
-    /**
-     * Хост текущего активного зеркала (без схемы и порта), например "rezka-tv.org".
-     */
-    fun currentMirrorHost(): String {
-        return runCatching { java.net.URL(_currentMirror.value).host }
-            .getOrDefault("")
-            .lowercase()
-    }
-
-    fun setProxyEnabled(enabled: Boolean) {
-        if (enabled && _proxyBaseUrl.value.isBlank()) {
-            _proxyEnabled.value = false
-            return
-        }
-        if (_proxyEnabled.value == enabled) return
-        _proxyEnabled.value = enabled
-        prefs?.edit()?.putBoolean(KEY_PROXY_ENABLED, enabled)?.apply()
-        Log.i(TAG, "Прокси ${if (enabled) "включён" else "выключён"}")
-        clearCache()
-    }
-
-    fun setProxyBaseUrl(raw: String): Boolean {
-        val normalized = normalizeMirrorUrl(raw)
-        val parsed = normalized.toHttpUrlOrNull()
-        if (parsed == null || parsed.host.isBlank()) return false
-        _proxyBaseUrl.value = normalized
-        prefs?.edit()?.putString(KEY_PROXY_BASE_URL, normalized)?.apply()
-        Log.i(TAG, "Установлен адрес прокси: $normalized")
-        clearCache()
-        return true
-    }
-
-    /**
-     * Быстрая проверка доступности прокси: GET на {proxy}/r/{mirror}/
-     */
-    suspend fun testProxy(): Result<Long> = withContext(Dispatchers.IO) {
-        val base = _proxyBaseUrl.value.trim().removeSuffix("/")
-        val host = currentMirrorHost()
-        if (base.isEmpty() || host.isEmpty()) {
-            return@withContext Result.failure(Exception("Прокси не настроен"))
-        }
-        val url = "$base/r/$host/"
-        val start = System.currentTimeMillis()
-        try {
-            val request = Request.Builder()
-                .url(url)
-                .header("User-Agent", CATALOG_USER_AGENT)
-                .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
-                .build()
-            client.newCall(request).execute().use { response ->
-                val duration = System.currentTimeMillis() - start
-                if (response.isSuccessful) {
-                    Result.success(duration)
-                } else {
-                    Result.failure(Exception("HTTP ${response.code}"))
-                }
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    /**
-     * Тихий поиск рабочего зеркала через включённый прокси.
-     *
-     * Перебирает зеркала (текущее → основное → предустановленные) и проверяет каждое
-     * через прокси: отдаёт ли оно каталог (HTML с карточками фильмов). Первое рабочее
-     * возвращается. Никакого UI/оверлея — просто фоновый перебор.
-     * Работает только при включённом прокси.
-     */
-    suspend fun findWorkingMirrorViaProxy(): String? = withContext(Dispatchers.IO) {
-        if (!_proxyEnabled.value) {
-            return@withContext null
-        }
-        val candidates = buildList {
-            val cur = getMirror()
-            if (cur.isNotBlank() && !contains(cur)) add(cur)
-            if (!contains(PRIMARY_MIRROR)) add(PRIMARY_MIRROR)
-            for (m in PRESET_MIRRORS) {
-                if (!contains(m)) add(m)
-            }
-        }
-
-        for (mirror in candidates) {
-            ensureActive()
-            val ok = try {
-                testMirrorWithCatalog(mirror).isSuccess
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                false
-            }
-            if (ok) {
-                Log.i(TAG, "Тихий поиск через прокси: выбрано зеркало $mirror")
-                return@withContext mirror
-            }
-        }
-        null
     }
 
     fun setSelectedPlayer(playerKey: String) {

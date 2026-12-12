@@ -141,7 +141,6 @@ fun SettingsScreen(
     var sniDropdownExpanded by remember { mutableStateOf(false) }
     var isTestingSni by remember { mutableStateOf(false) }
     var sniCheckResult by remember { mutableStateOf<String?>(null) }
-    val proxyEnabled by viewModel.proxyEnabled.collectAsState()
     val presetMirrors = viewModel.presetMirrors
 
     var customMirrorInput by remember(currentMirror) { mutableStateOf(currentMirror) }
@@ -219,7 +218,6 @@ fun SettingsScreen(
     val offlineFirstItemRequester = remember { FocusRequester() }
     val offlineFirstCardRequester = remember { FocusRequester() }
     val supportCardRequester = remember { FocusRequester() }
-    val proxySwitchFocusRequester = remember { FocusRequester() }
 
     // Автофокус по умолчанию на первой категории настроек (только для физических ТВ при отсутствии скролла)
     val isPhysicalTv = remember(context) { com.example.ui.tv.TvDetector.isRunningOnTv(context) }
@@ -1303,7 +1301,7 @@ fun SettingsScreen(
                                                 if (sniBypassEnabled) {
                                                     sniModeDropdownRequester.requestFocusSafe()
                                                 } else {
-                                                    proxySwitchFocusRequester.requestFocusSafe()
+                                                    playbackCategoryRequester.requestFocusSafe()
                                                 }
                                                 true
                                             }
@@ -1529,7 +1527,7 @@ fun SettingsScreen(
                                                         true
                                                     }
                                                     android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
-                                                        proxySwitchFocusRequester.requestFocusSafe()
+                                                        playbackCategoryRequester.requestFocusSafe()
                                                         true
                                                     }
                                                     android.view.KeyEvent.KEYCODE_DPAD_LEFT -> {
@@ -1590,109 +1588,6 @@ fun SettingsScreen(
                                 }
                             }
                         }
-
-                        // ==========================================
-                        // РАЗДЕЛ: r4ezka PROXY
-                        // ==========================================
-                        Spacer(modifier = Modifier.height(18.dp))
-                        Divider(color = CinemaMuted.copy(alpha = 0.3f), thickness = 1.dp)
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        Text(
-                            text = "r4ezka PROXY",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = CinemaPrimary,
-                            letterSpacing = 1.sp
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        val toggleProxyAction = {
-                            HapticEngine.get().perform(HapticType.TOGGLE)
-                            if (proxyEnabled) {
-                                viewModel.setProxyEnabled(false)
-                            } else {
-                                viewModel.enableProxyWithSilentMirrorSearch()
-                            }
-                        }
-
-                        // Карточка включения/выключения прокси
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(CinemaCard)
-                                .onKeyEvent { keyEvent ->
-                                    if (keyEvent.type == KeyEventType.KeyDown) {
-                                        when (keyEvent.nativeKeyEvent.keyCode) {
-                                            android.view.KeyEvent.KEYCODE_DPAD_UP -> {
-                                                testSniFocusRequester.requestFocusSafe()
-                                                true
-                                            }
-                                            android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
-                                                playbackCategoryRequester.requestFocusSafe()
-                                                true
-                                            }
-                                            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> {
-                                                if (onNavigateLeftToSidebar != null) {
-                                                    onNavigateLeftToSidebar()
-                                                    true
-                                                } else false
-                                            }
-                                            else -> false
-                                        }
-                                    } else false
-                                }
-                                .tvFocusableItem(
-                                    onClick = toggleProxyAction,
-                                    shape = RoundedCornerShape(10.dp),
-                                    scaleFactor = 1.0f,
-                                    focusRequester = proxySwitchFocusRequester
-                                )
-                                .clickable { toggleProxyAction() }
-                                .padding(horizontal = 14.dp, vertical = 12.dp)
-                                .testTag("proxy_toggle_card"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f, fill = false)
-                            ) {
-                                Text(
-                                    text = "Обходит региональные ограничения",
-                                    color = CinemaTextWhite,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = "Запросы идут через прокси-сервер r4ezka",
-                                    color = CinemaTextGray,
-                                    fontSize = 11.sp,
-                                    lineHeight = 15.sp
-                                )
-                            }
-
-                            Switch(
-                                checked = proxyEnabled,
-                                onCheckedChange = { checked ->
-                                    HapticEngine.get().perform(HapticType.TOGGLE)
-                                    if (checked) {
-                                        viewModel.enableProxyWithSilentMirrorSearch()
-                                    } else {
-                                        viewModel.setProxyEnabled(false)
-                                    }
-                                },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = CinemaPrimary,
-                                    checkedTrackColor = CinemaPrimary.copy(alpha = 0.35f),
-                                    uncheckedThumbColor = CinemaTextGray,
-                                    uncheckedTrackColor = CinemaMuted
-                                ),
-                                modifier = Modifier.testTag("proxy_toggle_switch")
-                            )
-                        }
-
                     }
                 }
             }
@@ -1727,7 +1622,11 @@ fun SettingsScreen(
                                     }
                                     android.view.KeyEvent.KEYCODE_DPAD_UP -> {
                                         if (isMirrorsExpanded) {
-                                            proxySwitchFocusRequester.requestFocusSafe()
+                                            if (sniBypassEnabled) {
+                                                testSniFocusRequester.requestFocusSafe()
+                                            } else {
+                                                sniSwitchFocusRequester.requestFocusSafe()
+                                            }
                                             true
                                         } else {
                                             networkCategoryRequester.requestFocusSafe()
