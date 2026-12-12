@@ -2857,6 +2857,23 @@ class RezkaViewModel(application: Application) : AndroidViewModel(application) {
         RezkaService.setProxyEnabled(enabled)
     }
 
+    /**
+     * Включение прокси + тихий фоновый поиск рабочего зеркала.
+     * Не показывает оверлей аудита: просто перебирает зеркала через прокси
+     * и переключается на первое, которое отдаёт каталог.
+     */
+    fun enableProxyWithSilentMirrorSearch() {
+        RezkaService.setProxyEnabled(true)
+        viewModelScope.launch(Dispatchers.IO) {
+            val found = RezkaService.findWorkingMirrorViaProxy()
+            withContext(Dispatchers.Main) {
+                if (found != null) {
+                    setMirror(found)
+                }
+            }
+        }
+    }
+
     fun setProxyBaseUrl(url: String): Boolean {
         return RezkaService.setProxyBaseUrl(url)
     }

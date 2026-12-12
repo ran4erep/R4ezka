@@ -1795,6 +1795,44 @@ object RezkaService {
         }
     }
 
+    /**
+     * Тихий поиск рабочего зеркала через включённый прокси.
+     *
+     * Перебирает зеркала (текущее → основное → предустановленные) и проверяет каждое
+     * через прокси: отдаёт ли оно каталог (HTML с карточками фильмов). Первое рабочее
+     * возвращается. Никакого UI/оверлея — просто фоновый перебор.
+     * Работает только при включённом прокси.
+     */
+    suspend fun findWorkingMirrorViaProxy(): String? = withContext(Dispatchers.IO) {
+        if (!_proxyEnabled.value) {
+            return@withContext null
+        }
+        val candidates = buildList {
+            val cur = getMirror()
+            if (cur.isNotBlank() && !contains(cur)) add(cur)
+            if (!contains(PRIMARY_MIRROR)) add(PRIMARY_MIRROR)
+            for (m in PRESET_MIRRORS) {
+                if (!contains(m)) add(m)
+            }
+        }
+
+        for (mirror in candidates) {
+            ensureActive()
+            val ok = try {
+                testMirrorWithCatalog(mirror).isSuccess
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            if (ok) {
+                Log.i(TAG, "Тихий поиск через прокси: выбрано зеркало $mirror")
+                return@withContext mirror
+            }
+        }
+        null
+    }
+
     fun setSelectedPlayer(playerKey: String) {
         val clean = playerKey.trim().ifEmpty { PLAYER_INTERNAL }
         _selectedPlayer.value = clean

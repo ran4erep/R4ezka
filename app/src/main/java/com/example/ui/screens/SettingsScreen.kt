@@ -1613,8 +1613,7 @@ fun SettingsScreen(
                             if (proxyEnabled) {
                                 viewModel.setProxyEnabled(false)
                             } else {
-                                viewModel.setProxyBaseUrl(RezkaService.DEFAULT_PROXY_BASE_URL)
-                                viewModel.setProxyEnabled(true)
+                                viewModel.enableProxyWithSilentMirrorSearch()
                             }
                         }
 
@@ -1679,8 +1678,7 @@ fun SettingsScreen(
                                 onCheckedChange = { checked ->
                                     HapticEngine.get().perform(HapticType.TOGGLE)
                                     if (checked) {
-                                        viewModel.setProxyBaseUrl(RezkaService.DEFAULT_PROXY_BASE_URL)
-                                        viewModel.setProxyEnabled(true)
+                                        viewModel.enableProxyWithSilentMirrorSearch()
                                     } else {
                                         viewModel.setProxyEnabled(false)
                                     }

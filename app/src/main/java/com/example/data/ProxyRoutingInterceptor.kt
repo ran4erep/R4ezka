@@ -5,11 +5,14 @@ import okhttp3.Response
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
- * Маршрутизирует запросы к активному зеркалу через пользовательский прокси (Vercel),
- * чтобы обойти гео-ограничения Rezka (лицензионные блоки по IP).
+ * Маршрутизирует запросы к зеркалам Rezka через пользовательский прокси (Vercel),
+ * чтобы обойти гео-ограничения (лицензионные блоки по IP).
  *
  * Правила:
- *  - Проксируется ТОЛЬКО текущее зеркало (host совпадает с RezkaService.currentMirrorHost()).
+ *  - Когда прокси включён, через него идут запросы к ЛЮБОМУ распознанному зеркалу
+ *    (предустановленному или кастомному, прошедшему isRecognizedMirrorHost). Это нужно,
+ *    чтобы при включении прокси можно было найти рабочее зеркало (тихий аудит),
+ *    а потом пользоваться им.
  *  - Статические CDN (изображения, видео-стримы) НЕ проксируются — они не гео-заблокированы,
  *    и медиа нужно скачивать напрямую (serverless-лимиты Vercel не для видео).
  *  - Referer/Origin не трогаем: они уже указывают на домен зеркала, а хост-прокси
@@ -26,10 +29,12 @@ class ProxyRoutingInterceptor : Interceptor {
             return chain.proceed(original)
         }
 
-        val mirrorHost = RezkaService.currentMirrorHost()
-        if (mirrorHost.isEmpty() || original.url.host.lowercase() != mirrorHost) {
+        // Проксируем только зеркала Rezka; CDN/посторонние хосты идут напрямую.
+        if (!RezkaService.isRecognizedMirrorHost(original.url.host)) {
             return chain.proceed(original)
         }
+
+        val mirrorHost = original.url.host.lowercase()
 
         val proxyUrl = base.toHttpUrlOrNull() ?: return chain.proceed(original)
         val path = original.url.encodedPath
